@@ -117,7 +117,10 @@ over reference defaults. Recognition now enumerates requested target items and
 asks about missing ones instead of silently selecting just the most prominent.
 Image transport retains the exact brief; changed briefs produce different goal
 hashes and cannot resume a prior delivery. No blanket cache disabling or
-provider/model change. Existing outputs require explicit regeneration.
+provider switch. GAPGPT_IMAGE_MODEL now takes precedence over the model stored
+in template snapshots, so CONTENT_CREATOR__GAPGPT_IMAGE_MODEL actually controls
+new image requests, including existing templates. Existing outputs require
+explicit regeneration.
 
 Validation: typecheck, 137 UI/transport regression tests and 15 mocked content
 API checks, including clothing-only and sandwich-only replacement requests.

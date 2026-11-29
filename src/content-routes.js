@@ -63,7 +63,7 @@ export function contentRoutes(app,{db,save,requireUser,wrap,providers={}}){
    if(!fs.existsSync(frozenReference))fs.copyFileSync(reference,frozenReference,fs.constants.COPYFILE_EXCL);
    if(!fs.readFileSync(frozenReference).equals(fs.readFileSync(reference)))throw fail(500,'مرجع قالب قابل بازیابی نیست.');
    const edit=providers.image||editImageAsset;
-   await edit({inputs:[file(e,e.source.file),frozenReference],prompt:buildReferenceEditPrompt({brief:e.brief,fields:e.fields,products:e.observed?.products||[],excludedProducts:e.excludedProducts||[]}),output:image,transparent:false,size:e.format.size,model:e.template.provider.model,onGeneration:u=>{usage(e)({kind:'image',usage:u});setStage(e,'receiving_image');}});
+   await edit({inputs:[file(e,e.source.file),frozenReference],prompt:buildReferenceEditPrompt({brief:e.brief,fields:e.fields,products:e.observed?.products||[],excludedProducts:e.excludedProducts||[]}),output:image,transparent:false,size:e.format.size,model:process.env.GAPGPT_IMAGE_MODEL?.trim()||e.template.provider.model,onGeneration:u=>{usage(e)({kind:'image',usage:u});setStage(e,'receiving_image');}});
   }
   const meta=await inspectImageAsset(image),[w,h]=e.format.size.split('x').map(Number);
   if(meta.width!==w||meta.height!==h)throw Error('Unexpected image size');

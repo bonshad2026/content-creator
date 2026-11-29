@@ -89,13 +89,15 @@ try{
   productFixture=scenario.names.map(name=>({name,brand:'',visibleText:[]}));
   const draft=(await req('/api/content',{imageTemplate:'wrist-window-light'})).data,route='/api/content/'+draft.id;
   const photoToken=await send(photo);await req(route+'/photo',{upload:photoToken.id});
+  const configuredModel=process.env.GAPGPT_IMAGE_MODEL;process.env.GAPGPT_IMAGE_MODEL='regression-image-model';
   const before=imageCalls;await req(route+'/submit',{text:scenario.text});await routes.idle();const result=(await req(route)).data;
   check('scoped replacement instructions reach recognition and a fresh image request',()=>{
-   assert.equal(result.status,'done');assert.equal(imageCalls,before+1);assert.equal(lastAnalysisBrief,scenario.text);
+   assert.equal(result.status,'done');assert.equal(lastImageSpec.model,'regression-image-model');assert.equal(imageCalls,before+1);assert.equal(lastAnalysisBrief,scenario.text);
    const sent=JSON.parse(lastImageSpec.prompt.split('SUPPLEMENTARY_DATA=')[1]);assert.equal(sent.brief,scenario.text);
    assert.deepEqual(sent.selectedProducts.map(p=>p.name),scenario.names);
    assert.match(lastImageSpec.prompt,/explicit preservation constraint/);
   });
+  if(configuredModel===undefined)delete process.env.GAPGPT_IMAGE_MODEL;else process.env.GAPGPT_IMAGE_MODEL=configuredModel;
   await req(route+'/finish',{});
  }
  check('caption regressions reject OCR prose and invented order routes',()=>{assert.throws(()=>validatePersianCaption('با عبارت ULTRA PROTECTION روی بسته‌بندی'));assert.throws(()=>validatePersianCaption('برای سفارش پیام بدهید.'));assert.equal(validatePersianCaption('کرم دست تست.'),'کرم دست تست.');});
