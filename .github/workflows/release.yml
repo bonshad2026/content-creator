@@ -47,6 +47,9 @@ jobs:
       - name: Test
         run: npm run test:ui
 
+      - name: Test release dispatch contract (offline)
+        run: node scripts/test-release-workflow.mjs
+
       - name: Build UI
         run: npm run build:ui
 
@@ -60,6 +63,8 @@ jobs:
           # Tag v0.1.0 -> version 0.1.0. On a manual run there is no tag.
           V="${GITHUB_REF_NAME#v}"
           [[ "$GITHUB_REF" == refs/tags/v* ]] || V="0.0.0-$GITHUB_RUN_NUMBER"
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]] \
+            || { echo "::error::Invalid release version: $V"; exit 1; }
 
           F="$APP-$V.tar.gz"
           mkdir -p out
@@ -84,34 +89,41 @@ jobs:
 
           ls -l
 
+      - name: Validate deployable archive
+        run: bash scripts/check-release.sh out/*.tar.gz
+
       # Container jobs get none of the runner's preinstalled tools, and gh is not
       # in node:22-bookworm. Debian 12 provides it.
       - name: Install GitHub CLI
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends gh
 
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        id: publish
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
           gh release upload "$GITHUB_REF_NAME" out/*
 
-      # Tells the dev-ops repo that a new build exists. Skipped until
-      # DEVOPS_DISPATCH_TOKEN is set, so this can't break the release today.
+      # Cross-repository credentials are required; a missing token is a visible
+      # failure after publication, never a successful-but-skipped deployment.
       - name: Notify dev-ops
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && steps.publish.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.DEVOPS_DISPATCH_TOKEN }}
         run: |
+          set -euo pipefail
           if [ -z "$GH_TOKEN" ]; then
-            echo "DEVOPS_DISPATCH_TOKEN not set; skipping dispatch"
-            exit 0
+            echo "::error::Set DEVOPS_DISPATCH_TOKEN with Contents: write access to bonshad2026/devops-stage. Release published, staging not notified."
+            exit 1
           fi
           gh api "repos/bonshad2026/devops-stage/dispatches" \
-            -f event_type=app-release \
-            -f "client_payload[app]=content-creator" \
+            --method POST \
+            -f event_type=release \
+            -f "client_payload[project]=content-creator" \
             -f "client_payload[version]=${GITHUB_REF_NAME#v}"
 
       - name: Keep the dry-run build
