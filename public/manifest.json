@@ -5,7 +5,7 @@
   "lang": "fa",
   "start_url": "./#/home",
   "display": "standalone",
-  "background_color": "#f6f5fb",
-  "theme_color": "#6d4aff",
+  "background_color": "#111017",
+  "theme_color": "#111017",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

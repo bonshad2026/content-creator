@@ -1,5 +1,5 @@
 import {contentRoutes} from './src/content-routes.js';
-import {contentCatalog} from './src/content-catalog.js';
+import {getContentCatalog,registerContentTemplateRoutes} from './src/content-catalog.js';
 import {inspectContentMedia,VIDEO_REJECTED} from './src/content-media.js';
 import os from "node:os";
 import fs from "node:fs";
@@ -33,7 +33,7 @@ const app = express.Router();
 app.use(express.json({ limit: "20mb" })); // only small JPEG frames arrive; videos never leave the phone
 if(CONTENT_ONLY)app.use((req,res,next)=>{
  if(/^\/(media|uploads)(\/|$)/i.test(req.path))return res.sendStatus(404);
- if(req.path==='/api/templates'&&req.method==='GET')return requireUser(req,res,()=>res.json(contentCatalog.imageTemplates));
+ if(req.path==='/api/templates'&&req.method==='GET')return requireUser(req,res,()=>res.json(getContentCatalog().imageTemplates));
  if(/^\/api\/(edits|jobs|reels|voice)(\/|$)/i.test(req.path))return requireUser(req,res,()=>{if(req.method==='GET'&&['/api/edits','/api/jobs'].includes(req.path))return res.json([]);res.status(410).json({error:VIDEO_REJECTED});});
  next();
 });
@@ -176,7 +176,7 @@ app.post("/api/jobs", requireUser, wrap(async (req,res) => {
 
 // ---------- resumable uploads (src/uploads.js) ----------
 uploadRoutes(app, { db, save, requireUser, wrap, canUpload: (user) => {if(!CONTENT_ONLY)quota(user,"reel");}, validateUpload:CONTENT_ONLY?inspectContentMedia:null, maxBytes:CONTENT_ONLY?25*1048576:MAX_UPLOAD });
-if(CONTENT_ONLY)contentRoutes(app,{db,save,requireUser,wrap});
+if(CONTENT_ONLY){await registerContentTemplateRoutes(app,{db,save,requireUser,wrap,requireAdmin:(req,res,next)=>isAdmin(req.user)?next():res.status(403).json({error:'دسترسی ندارید.'})});contentRoutes(app,{db,save,requireUser,wrap});}
 editRoutes(app, { db, save, requireUser, wrap, quota, enqueue });
 const cleanTemplateMedia=()=>{try{if(pruneTemplateMedia(db))save();}catch(e){console.error("template cleanup",e.message);}};
 cleanTemplateMedia();setInterval(cleanTemplateMedia,3600000).unref();

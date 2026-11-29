@@ -1,4 +1,8 @@
+> 2026-11-29: caption work is now in scope and implemented in src/content-prompts.js. Original-image grounding, authoritative factual corrections, no raw OCR prose, no invented ordering route, no forced filler. Caption failure preserves the generated image; caption-only retry is tested. Mocked regressions passed; real Persian prose quality has not been accepted through a paid run. Earlier deferral below is historical.
+
 # کپشن: بررسی برای بعد
+
+> **۲۰۲۶/۱۱/۲۹:** درخواست جدید کاربر، اصلاح کپشن را در محدودهٔ نهایی‌سازی سشن بعد قرار داده است؛ تعویق قبلی دیگر مانع کار روی آن نیست. متن زیر شواهد مشکل قبلی است. مسیر جدید در `FINALIZE-CONTENT-HANDOFF.md` ثبت شده؛ هنوز اصلاح کپشن اجرا نشده است.
 
 کاربر کیفیت ادیت تصویر اسپلش را بسیار خوب دانست و کپشن را رد کرد. صریحاً خواست فعلاً روی کپشن کار نکنیم؛ فقط بررسی و ثبت شود. هیچ اصلاح، بازتولید یا فراخوانی مدل برای این بررسی انجام نشد.
 
