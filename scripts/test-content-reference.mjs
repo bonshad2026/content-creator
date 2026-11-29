@@ -19,16 +19,17 @@ await ffmpeg(['-f','lavfi','-i','color=c=red:s=64x64:d=0.2','-c:v','libx264','-f
 await ffmpeg(['-f','lavfi','-i','sine=frequency=400:duration=1','-ar','8000',voice]);
 const db={users:{admin:{id:'admin',usage:{}},u:{id:'u',usage:{}}},jobs:[],edits:[]};
 const save=()=>fs.writeFileSync(path.join(dir,'db.json'),JSON.stringify(db));
-let imageCalls=0,badCaption=true,uncertain=false;
+let imageCalls=0,badCaption=true,uncertain=false,lastImageSpec,lastAnalysisBrief;
+let productFixture=[{name:'کرم آزمایشی',brand:'تست',visibleText:['ULTRA PROTECTION']}];
 const brief='رنگ‌ها کمی گرم‌تر باشند.\nپس‌زمینه کمی روشن‌تر باشد؛ کپشن صمیمی باشد.';
 const providers={transcribe:async()=>({segments:[{text:'پس‌زمینه کمی روشن‌تر باشد؛ کپشن صمیمی باشد.'}]}),json:async spec=>{
- if(spec.system.startsWith('Inspect'))return {data:{products:[{name:'کرم آزمایشی',brand:'تست',visibleText:['ULTRA PROTECTION']}],certain:!uncertain,question:'کدام محصول مدنظر است؟',choices:['کرم','لوسیون']}};
+ if(spec.system.startsWith('Inspect')){lastAnalysisBrief=spec.payload.brief;return {data:{products:productFixture,certain:!uncertain,question:'کدام محصول مدنظر است؟',choices:['کرم','لوسیون']}};}
  if(db.contents.length===1)assert.equal(spec.payload.intent,brief);
  assert.equal(spec.images.length,1);assert.equal(spec.payload.facts.orderMethod,undefined);
  return {data:{caption:badCaption?'با عبارت ULTRA PROTECTION روی بسته‌بندی':'کرم آزمایشی از برند تست.'}};
 },image:async spec=>{
  if(db.contents.length===1){const data=JSON.parse(spec.prompt.split('SUPPLEMENTARY_DATA=')[1]);assert.equal(data.brief,brief);}
- imageCalls++;assert.equal(spec.inputs.length,2);assert.match(spec.prompt,/IMAGE 1 is the USER PRODUCT SOURCE/);assert.match(spec.prompt,/IMAGE 2 is the TEMPLATE REFERENCE/);
+ lastImageSpec=spec;imageCalls++;assert.equal(spec.inputs.length,2);assert.match(spec.prompt,/IMAGE 1 is the USER PRODUCT SOURCE/);assert.match(spec.prompt,/IMAGE 2 is the TEMPLATE SCENE/);
  assert.deepEqual(fs.readFileSync(spec.inputs[1]),fs.readFileSync(templateReferencePath(db.contents.at(-1).template)));
  assert.notDeepEqual(fs.readFileSync(spec.inputs[0]),fs.readFileSync(spec.inputs[1]));
  fs.copyFileSync(out,spec.output,fs.constants.COPYFILE_EXCL);
@@ -80,6 +81,23 @@ try{
  check('ambiguous products ask with none-of-the-above',()=>{assert.equal(state.status,'awaiting');assert.equal(state.question.choices.at(-1).id,'none');assert.equal(imageCalls,1);});
  uncertain=false;await req(u2+'/choice',{questionId:state.question.id,choiceId:state.question.choices[0].id});await routes.idle();
  check('clarification continues straight to generation',()=>{assert.equal(db.contents.at(-1).status,'done');assert.equal(imageCalls,2);});
+ await req(u2+'/finish',{});
+ for(const scenario of [
+  {text:'فقط تیشرت و شلوار عکس خودم جایگزین شود؛ فرد و ژست قالب ثابت بماند.',names:['پیراهن مشکی','شلوار آبی']},
+  {text:'ساندویچ خودم جایگزین شود؛ بقیه صحنه ثابت بماند.',names:['ساندویچ']}
+ ]){
+  productFixture=scenario.names.map(name=>({name,brand:'',visibleText:[]}));
+  const draft=(await req('/api/content',{imageTemplate:'wrist-window-light'})).data,route='/api/content/'+draft.id;
+  const photoToken=await send(photo);await req(route+'/photo',{upload:photoToken.id});
+  const before=imageCalls;await req(route+'/submit',{text:scenario.text});await routes.idle();const result=(await req(route)).data;
+  check('scoped replacement instructions reach recognition and a fresh image request',()=>{
+   assert.equal(result.status,'done');assert.equal(imageCalls,before+1);assert.equal(lastAnalysisBrief,scenario.text);
+   const sent=JSON.parse(lastImageSpec.prompt.split('SUPPLEMENTARY_DATA=')[1]);assert.equal(sent.brief,scenario.text);
+   assert.deepEqual(sent.selectedProducts.map(p=>p.name),scenario.names);
+   assert.match(lastImageSpec.prompt,/explicit preservation constraint/);
+  });
+  await req(route+'/finish',{});
+ }
  check('caption regressions reject OCR prose and invented order routes',()=>{assert.throws(()=>validatePersianCaption('با عبارت ULTRA PROTECTION روی بسته‌بندی'));assert.throws(()=>validatePersianCaption('برای سفارش پیام بدهید.'));assert.equal(validatePersianCaption('کرم دست تست.'),'کرم دست تست.');});
  console.log(`${checks} reference workflow checks passed; zero paid calls`);
 }finally{server.close();}

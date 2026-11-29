@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {ffmpeg} from '../src/media.js';
+import {buildReferenceEditPrompt} from '../src/content-prompts.js';
 import {editImageAsset,inspectImageAsset,downloadImageAsset} from '../src/image-assets.js';
 const root=path.resolve('data/test-out/image-asset-contracts');fs.mkdirSync(root,{recursive:true});
 // Generate tiny fixtures locally; no dependency on a previous manual pilot.
@@ -55,10 +56,22 @@ it('resumes a saved CDN delivery across attempts without another paid generation
   const resumed=await editImageAsset({inputs:[png],prompt:'same layer',output:output+'.retry.png',download,onGeneration});
   expect(resumed.generated).toBe(false);expect(fetchMock).toHaveBeenCalledTimes(1);expect(download).toHaveBeenCalledTimes(2);expect(onGeneration).toHaveBeenCalledTimes(1);
 });
-it('does not reuse a saved delivery belonging to another goal',async()=>{
+it('sends exact scoped user edits and never reuses delivery after the brief changes',async()=>{
   const download=vi.fn().mockRejectedValue(Error('temporary download problem'));
   fetchMock.mockImplementation(async()=>new Response(JSON.stringify({data:[{url:'https://cdn.example.test/asset.png'}]}),{status:200}));
-  await expect(editImageAsset({inputs:[png],prompt:'first goal',output,download})).rejects.toThrow();
-  await expect(editImageAsset({inputs:[png],prompt:'different goal',output:output+'.different.png',download})).rejects.toThrow();
+  const brief1='فقط تیشرت و شلوار عکس خودم جایگزین شود؛ فرد و ژست قالب ثابت بماند.';
+  const brief2='ساندویچ خودم جایگزین شود؛ بقیه صحنه ثابت بماند.';
+  const prompt1=buildReferenceEditPrompt({brief:brief1}),prompt2=buildReferenceEditPrompt({brief:brief2});
+  await expect(editImageAsset({inputs:[png,opaque],prompt:prompt1,output,download})).rejects.toThrow();
+  const second=output+'.different.png';
+  await expect(editImageAsset({inputs:[png,opaque],prompt:prompt2,output:second,download})).rejects.toThrow();
   expect(fetchMock).toHaveBeenCalledTimes(2);
+  const requests=fetchMock.mock.calls.map(([,options])=>options.body);
+  expect(requests[0].get('prompt')).toBe(prompt1);expect(requests[1].get('prompt')).toBe(prompt2);
+  expect(JSON.parse(requests[0].get('prompt').split('SUPPLEMENTARY_DATA=')[1]).brief).toBe(brief1);
+  expect(JSON.parse(requests[1].get('prompt').split('SUPPLEMENTARY_DATA=')[1]).brief).toBe(brief2);
+  expect(requests.every(form=>form.getAll('image[]').length===2)).toBe(true);
+  const firstReceipt=JSON.parse(fs.readFileSync(output+'.request.json','utf8'));
+  const secondReceipt=JSON.parse(fs.readFileSync(second+'.request.json','utf8'));
+  expect(firstReceipt.goalHash).not.toBe(secondReceipt.goalHash);expect(secondReceipt.reusedFrom).toBeUndefined();
 });

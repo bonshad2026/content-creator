@@ -108,3 +108,18 @@ The receiver updates `deploy.lock.json` **only within that deployment run**.
 It does not commit the selected version back to the repository. A later
 deployment can revert content-creator to the older checked-in pin unless DevOps
 persists the new version separately. This change does not modify the receiver.
+
+## v0.1.7 — scoped editing instructions
+
+The product source supplies target identity; the selected template supplies the
+base scene, people and pose. Explicit user keep/replace constraints take priority
+over reference defaults. Recognition now enumerates requested target items and
+asks about missing ones instead of silently selecting just the most prominent.
+Image transport retains the exact brief; changed briefs produce different goal
+hashes and cannot resume a prior delivery. No blanket cache disabling or
+provider/model change. Existing outputs require explicit regeneration.
+
+Validation: typecheck, 137 UI/transport regression tests and 15 mocked content
+API checks, including clothing-only and sandwich-only replacement requests.
+These verify instructions, target lists and fresh requests; real rendered visual
+adherence was not tested with paid calls.
