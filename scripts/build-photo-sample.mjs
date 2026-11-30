@@ -1,8 +1,8 @@
 // A clearly synthetic bottle fixture; no customer photo or paid image generation.
 import fs from 'node:fs';
 import path from 'node:path';
-import {ffmpeg} from '../src/media.js';
-import {renderPhotoScene} from '../src/photo-motion.js';
+import {ffmpeg} from '../src/media/media.js';
+import {renderPhotoScene} from '../src/rendering/photo/photo-motion.js';
 export async function buildPhotoSample(){
   const target=path.resolve('public/samples/photo-motion-v1.mp4');if(fs.existsSync(target))return;
   const dir=path.resolve('data/test-out/photo-motion-sample');fs.mkdirSync(dir,{recursive:true});

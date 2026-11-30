@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
-import {conversationContext,assessDialogue,dialogueSchema} from '../src/conversation.js';
-import {templateTargets} from '../src/template-conversation.js';
+import {conversationContext,assessDialogue,dialogueSchema} from '../src/editing/conversation.js';
+import {templateTargets} from '../src/editing/template-conversation.js';
 const target=(id,assetId)=>({id,label:id,refs:[`${assetId}:segment`],assetIds:[assetId]});
 const assets=[{id:'old',name:'old.mp4',type:'video'},{id:'new',name:'new.mp4',type:'video'}];
 const base={understanding:'تغییر بخش انتخاب‌شده',disposition:'apply',reply:'بخش انتخاب‌شده به‌روز شد.',memory:{goal:'هدف قبلی حفظ شود',constraints:[{id:'keep',text:'بقیهٔ بخش‌ها دست نخورند',target:''}]},question:null,mediaBindings:[{assetId:'new',target:'scene-b',use:'use',reason:'جایگزین'}],operations:[{type:'replace',target:'scene-b',assetIds:['new']}]};
@@ -43,7 +43,7 @@ it('builds the real model request with full role/attachment context without call
   const fs=await import('node:fs'),path=await import('node:path');
   const root=path.resolve('data/test-out');fs.mkdirSync(root,{recursive:true});const dir=fs.mkdtempSync(path.join(root,'conversation-dryrun-')),output=path.join(dir,'request.json'),previous=process.env.AI_DRYRUN;
   process.env.AI_DRYRUN=output;
-  try{const {inspectTemplate}=await import('../src/ai.js');const edit={assets,messages:[{role:'assistant',text:'جای کدام بخش؟'},{role:'user',text:'همون دومی',assetIds:['new']}],dialogue:{memory:base.memory}};
+  try{const {inspectTemplate}=await import('../src/providers/ai.js');const edit={assets,messages:[{role:'assistant',text:'جای کدام بخش؟'},{role:'user',text:'همون دومی',assetIds:['new']}],dialogue:{memory:base.memory}};
     const context=conversationContext(edit,{state:{title:'درس'},targets:[target('lesson/example','old')],capabilities:{replace:true}});
     await expect(inspectTemplate(assets.map(a=>({...a,segments:[],frames:[]})),context,dir)).rejects.toMatchObject({dryRun:true});
     const request=JSON.parse(fs.readFileSync(output,'utf8')),payload=JSON.parse(request.content[0].text);

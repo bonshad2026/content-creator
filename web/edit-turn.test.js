@@ -1,8 +1,8 @@
 import {expect,it} from 'vitest';
-import {resolveEditTurn,recordWork,remainingMediaQuestion} from '../src/edit-turn.js';
-import {executeChanges} from '../src/edit-changes.js';
-import {selectionState} from '../src/template-changes.js';
-import {conversationContext} from '../src/conversation.js';
+import {resolveEditTurn,recordWork,remainingMediaQuestion} from '../src/editing/edit-turn.js';
+import {executeChanges} from '../src/editing/edit-changes.js';
+import {selectionState} from '../src/editing/template-changes.js';
+import {conversationContext} from '../src/editing/conversation.js';
 const assets=['old','new'].map(id=>({id,type:'video',duration:12,segments:[0,1,2].map((n)=>({id:`${id}:s${n}`,start:n*2+.2,end:n*2+1,text:`گفتار ${n}`,words:[]})),frames:[{id:`${id}:f0`,start:0,t:1}]}));
 const before=selectionState({opening:['old:s0'],closing:['old:s2'],products:[{id:'a',name:'اول',speech:['old:s1'],visuals:['old:f0']}],uncertain:false},assets);
 const decision={understanding:'درخواست',disposition:'apply',reply:'تغییر اعمال شد.',memory:{goal:'ادیت',constraints:[]},question:null,mediaBindings:[],operations:[]};

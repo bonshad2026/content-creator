@@ -1,10 +1,10 @@
 import {expect,it} from 'vitest';
-import {captionPresentation} from '../src/caption-edits.js';
-import {resolveEditTurn} from '../src/edit-turn.js';
-import {selectionState} from '../src/template-changes.js';
-import {templateTimeline} from '../src/templates.js';
-import {templateCaptions} from '../src/template-render.js';
-import {templateFingerprint,templateContext} from '../src/template-conversation.js';
+import {captionPresentation} from '../src/editing/caption-edits.js';
+import {resolveEditTurn} from '../src/editing/edit-turn.js';
+import {selectionState} from '../src/editing/template-changes.js';
+import {templateTimeline} from '../src/editing/templates.js';
+import {templateCaptions} from '../src/editing/template-render.js';
+import {templateFingerprint,templateContext} from '../src/editing/template-conversation.js';
 const segment={id:'v:s0',start:.2,end:2,text:'سفارش کدید',words:[{text:'سفارش',start:.2,end:.8},{text:'کدید',start:.8,end:1.5}]};
 const assets=[{id:'v',type:'video',duration:4,hasAudio:true,frames:[],segments:[segment]}];
 const before=selectionState({opening:[],products:[],closing:['v:s0'],uncertain:false},assets);

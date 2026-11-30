@@ -14,7 +14,7 @@ All match staging's `content-creator-*` download pattern. The checksum contains
 the archive's **basename**, so `sha256sum -c *.sha256` works from the download
 directory. The archive extracts `server.js`, `node_modules/`, `public/` and the
 other application files directly, without a wrapper directory. Start with
-`node server.js`; `npm start` has a prestart UI build requiring dev dependencies.
+`node server.js`; `npm start` also works from the archive and uses the packaged UI.
 
 After **all** assets upload successfully, the workflow posts to
 `/repos/bonshad2026/devops-stage/dispatches` with:
@@ -78,7 +78,7 @@ workflow and launcher on 2026-11-29:
 
 ## Validation without publishing
 
-`node scripts/test-release-workflow.mjs` runs the actual publication/notification
+`node tests/test-release-workflow.mjs` runs the actual publication/notification
 shell bodies against a local `gh` stub: it checks payload/version, missing token,
 API failure, upload failure and manual-run gates without contacting GitHub.
 

@@ -6,8 +6,8 @@ vi.mock('openai',()=>({default:class {chat={completions:{create:fake.completion}
 vi.stubEnv('GAPGPT_API_KEY','offline-fake-secret-never-a-live-key');
 vi.stubEnv('DATA_DIR','data/test-out/provider-trace-tests');
 vi.stubEnv('AI_DRYRUN','');
-const {inspectTemplate,transcribe}=await import('../src/ai.js');
-const {createEditTrace,readEditTrace}=await import('../src/edit-trace.js');
+const {inspectTemplate,transcribe}=await import('../src/providers/ai.js');
+const {createEditTrace,readEditTrace}=await import('../src/editing/edit-trace.js');
 const root=path.resolve('data/test-out/provider-trace-tests'),dir=path.join(root,'fixtures');
 fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'frame.jpg'),Buffer.from([1,2,3,4]));fs.writeFileSync(path.join(dir,'voice.wav'),'offline speech bytes');
 const assets=[{id:'v',type:'video',duration:3,segments:[],frames:[{id:'v:f0',start:0,t:1,file:'frame.jpg'}]}];

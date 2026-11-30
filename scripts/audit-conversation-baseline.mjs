@@ -2,9 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {assessDialogue} from '../src/conversation.js';
-import {templateTargets,templateFingerprint} from '../src/template-conversation.js';
-import {validateEvidence,requirements,templateTimeline} from '../src/templates.js';
+import {assessDialogue} from '../src/editing/conversation.js';
+import {templateTargets,templateFingerprint} from '../src/editing/template-conversation.js';
+import {validateEvidence,requirements,templateTimeline} from '../src/editing/templates.js';
 
 const root=path.resolve('data/test-out/template-ui-review');
 const out=path.resolve('data/test-out/audit-2026-11-21');fs.mkdirSync(out,{recursive:true});
@@ -26,7 +26,7 @@ const owner=e.userId,edits=db.edits.filter(x=>x.userId===owner),jobs=db.jobs.fil
 const report={
   createdAt:new Date().toISOString(),mode:'offline audit, no AI requests',databaseSha256:createHash('sha256').update(bytes).digest('hex'),
   coverage:{chats:edits.length,userTurns:edits.reduce((n,e)=>n+e.messages.filter(m=>m.role==='user').length,0),completedJobs:jobs.filter(j=>j.status==='done').length,editsWithLatestModelCache:edits.filter(e=>e.analysisCache).length},
-  sourceHashes:Object.fromEntries(['src/conversation.js','src/templates.js','src/template-conversation.js','src/template-render.js','src/ai.js'].map(f=>[f,createHash('sha256').update(fs.readFileSync(f)).digest('hex')])),
+  sourceHashes:Object.fromEntries(['src/editing/conversation.js','src/editing/templates.js','src/editing/template-conversation.js','src/editing/template-render.js','src/providers/ai.js'].map(f=>[f,createHash('sha256').update(fs.readFileSync(f)).digest('hex')])),
   cases:[
     {id:'clarification-destroyed',editId:e.id,problems:replay.problems,model:{reply:candidate.dialogue.reply,question:originalQuestion},delivered:{reply:replay.dialogue.reply,question:replay.dialogue.question},acceptance:{preservesRelevantQuestion:replay.dialogue.question.text===originalQuestion.text,preservesRelevantSpeechChoice:replay.dialogue.question.choices.some(c=>c.label==='گفتار عینک آفتابی'),preservesAccidentalUploadChoice:replay.dialogue.question.choices.some(c=>c.label==='هیچ‌کدام؛ اشتباهی فرستادم')}},
     {id:'historical-unchanged-revision',jobs:[a.id,b.id],sameTimeline:fs.readFileSync(path.join(root,'jobs',a.id,'timeline.json'),'utf8')===fs.readFileSync(path.join(root,'jobs',b.id,'timeline.json'),'utf8'),sameFingerprint:historicalFingerprint(a)===historicalFingerprint(b),historicalOnly:true,note:'Current render route has since gained a no-op fingerprint guard; exact historical model response is unavailable.'},

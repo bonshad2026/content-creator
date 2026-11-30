@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
-import {publicJobError,AD_QUALITY_MESSAGE,AD_QUALITY_REJECTED} from '../src/user-errors.js';
-import {photoEditView} from '../src/photo-edit.js';
-import {publicContentError,SERVICE_UNAVAILABLE_MESSAGE} from '../src/user-errors.js';
+import {publicJobError,AD_QUALITY_MESSAGE,AD_QUALITY_REJECTED} from '../src/platform/public-errors.ts';
+import {photoEditView} from '../src/rendering/photo/photo-edit.js';
+import {publicContentError,SERVICE_UNAVAILABLE_MESSAGE} from '../src/platform/public-errors.ts';
 it('provider quota is operational wording, never a customer charge instruction',()=>{expect(publicContentError({code:'insufficient_user_quota',message:'403 GapGPT quota exceeded'})).toBe(SERVICE_UNAVAILABLE_MESSAGE);});
 it('historical provider details are redacted in public output',()=>{expect(publicContentError({error:'اعتبار یا سهمیهٔ GapGPT کافی نیست؛ پس از شارژ دوباره تلاش کن.'})).toBe(SERVICE_UNAVAILABLE_MESSAGE);expect(publicJobError({error:'OpenAI API key invalid'})).toBe(SERVICE_UNAVAILABLE_MESSAGE);});
 it('safe application validation remains actionable',()=>{expect(publicContentError({status:400,message:'عکس محصول را بفرست.'})).toBe('عکس محصول را بفرست.');});

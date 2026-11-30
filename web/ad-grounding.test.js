@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {groundAccents,observationSchema} from '../src/ad-grounding.js';
+import {groundAccents,observationSchema} from '../src/rendering/ads/ad-grounding.js';
 const observed={facts:[{id:'package',kind:'object',description:'A sealed product package'},{id:'motif',kind:'graphic',description:'Printed geometric marks'},{id:'material',kind:'material',description:'Dry metallic surface'},{id:'ingredient',kind:'ingredient_text',description:'Legible named ingredient'}],uncertainties:[]};
 const accent=(form,factIds,extra={})=>({id:'accent-one',description:'proposed art',grounding:{form,factIds,userQuote:'',changesProductSurface:false,rationale:'visual relation',...extra}});
 const apply=(a,brief='')=>groundAccents({accents:[a]},observed,brief);

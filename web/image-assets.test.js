@@ -2,9 +2,9 @@ import {beforeAll,beforeEach,afterEach,expect,it,vi} from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {ffmpeg} from '../src/media.js';
-import {buildReferenceEditPrompt} from '../src/content-prompts.js';
-import {editImageAsset,inspectImageAsset,downloadImageAsset} from '../src/image-assets.js';
+import {ffmpeg} from '../src/media/media.js';
+import {buildReferenceEditPrompt} from '../src/content/content-prompts.js';
+import {editImageAsset,inspectImageAsset,downloadImageAsset} from '../src/media/image-assets.js';
 const root=path.resolve('data/test-out/image-asset-contracts');fs.mkdirSync(root,{recursive:true});
 // Generate tiny fixtures locally; no dependency on a previous manual pilot.
 const png=path.join(root,'transparent-fixture.png'),opaque=path.join(root,'opaque-fixture.png');

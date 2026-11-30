@@ -6,8 +6,8 @@ if (!editId || !traceId || args.length !== 2) {
   console.error('Usage: node scripts/replay-edit-trace.mjs EDIT_ID TRACE_ID [--data-dir data/path]');
   process.exit(2);
 }
-const {readEditTrace} = await import('../src/edit-trace.js');
-const {replayEditTrace} = await import('../src/edit-replay.js');
+const {readEditTrace} = await import('../src/editing/edit-trace.js');
+const {replayEditTrace} = await import('../src/editing/edit-replay.js');
 try {
   // Hydration checks frame hashes, too. No remote client is loaded or called.
   const result = replayEditTrace(readEditTrace(editId, traceId, {hydrate:true}));

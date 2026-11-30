@@ -9,7 +9,7 @@ Conversation handling is now separated from the template adapter: `src/conversat
 
 Completed template videos support **اصلاح این نسخه**. An explicit request reopens the same chat using the selected job's immutable analysis/media snapshot, with its output timestamps as context. Source speech is cached; new media can be supplied in chat. The fixed template still owns rendering. Requests are bounded to evidence selection and reviewed transcript corrections, not arbitrary effects or speech synthesis. The user reviews the selection and explicitly renders a new job; previous exports and version links remain available. Each new render counts toward the reel quota. Another active draft must first be completed/discarded. Revision requires retained source media (default 7 days); expired sources return an explicit error rather than silently editing the compressed export. Natural-language revision interpretation has not been tested with paid AI during development.
 
-The active frontend is React + TypeScript in `web/`. Run `npm run build:ui` after changes (`npm start` builds automatically). `public/index.html` loads the generated assets under `public/ui/`; legacy `app.js`, `template-flow.js`, and `media-ui.js` are not loaded. Optional compression still uses `public/media-prep.js`.
+Use `npm run dev` for local development. From a source checkout, `npm start` builds the UI before starting the server. A prebuilt release supports both `node server.js` and `npm start`. The React source is in `web/`; the server serves the built site from `dist/public/`. In production, configure `KAVENEGAR_API_KEY` and `KAVENEGAR_TEMPLATE` for SMS login and `GAPGPT_API_KEY` for generation. Missing credentials do not prevent startup.
 
 Chat state, recording, uploads, and local draft persistence have separate lifecycles. Uploads retain 4 MiB resumable chunks; retrying a message uses an idempotency key to avoid duplicate analysis. Pending text/media persist in IndexedDB, and discard requires confirmation. `npm run typecheck` and `npm run test:ui` verify the frontend without paid AI requests.
 
@@ -29,7 +29,7 @@ Chat state, recording, uploads, and local draft persistence have separate lifecy
 - Demo mode does local media inspection but never pretends to recognize speech/products; it keeps requirements open.
 - APIs: `/api/templates`, `/api/edits`, `/api/edits/:id/messages`, `/analyze`, `/confirm`, `/render`.
   Raw chat media/frame routes require the owner’s authentication. Legacy creation and style routes return 410.
-- Chat/evidence and cached transcripts live in `DATA_DIR/db.json` and `DATA_DIR/jobs/edit-<id>/`; jobs snapshot
+- Chat/evidence and cached transcripts live in `DATA_DIR/state.sqlite` and `DATA_DIR/jobs/edit-<id>/`; jobs snapshot
   template/evidence before rendering. Interrupted analysis is not automatically retried on startup.
 - Each account has **one active draft**. Creating another returns that draft. Discard uses an explicit confirmation
   modal; the server archives the chat and allows a new draft. Unsent text, captured files and transcript edits are
@@ -75,7 +75,7 @@ domain / container behind a reverse proxy. The page uses only relative URLs, so 
 
 ## Docker: keep the data (volume)
 
-Everything the app writes lives under `DATA_DIR` (default `./data`): `db.json` (users, plans, jobs), `uploads/`
+Everything the app writes lives under `DATA_DIR` (default `./data`): `state.sqlite` (users, plans, jobs), `uploads/`
 (photos, logos), `parts/` (resumable uploads), `jobs/<id>/` (input videos + finished `out.mp4` / covers),
 `usage-log.jsonl`, `beats.json`. Point it at a mounted volume and nothing is lost when the container is rebuilt:
 
@@ -88,7 +88,20 @@ docker run -e DATA_DIR=/data -v /srv/creator:/data ...        # or a folder on t
 while being turned into text) go to the system temp folder and are deleted right away.
 
 ## Stack
-- Node.js + Express, JSON file storage in `data/` (no database)
+- Node.js 22.18+ and Express, with embedded SQLite (no database service).
+
+On first startup the application imports an existing `db.json` into SQLite and
+leaves the original file untouched. Later starts use SQLite. Back up the whole
+data directory with the server stopped before upgrading; rolling back to the
+old binary alone will not include edits made after migration.
+
+Run one server process per data directory. SQLite stores collections as
+individual records and commits each checkpoint in a transaction. Existing
+SQLite snapshots migrate on startup. Accepting a submission commits its brief
+and queued operation together before responding. Media stays on disk. The
+asynchronous storage interface is in `src/platform/state-repository.ts`. PostgreSQL would
+require another adapter and data migration. Run `npm run typecheck` and
+`npm run test:content` to check the typed modules and offline content workflow.
 - GapGPT (OpenAI-compatible) via the `openai` SDK — `src/ai.js`
 - Background job queue (several posts at once, survives leaving the page/restarts) — `src/jobs.js`
 - Phone + one-time-code login, Kavenegar SMS — `src/auth.js`

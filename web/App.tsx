@@ -1,16 +1,16 @@
-import {ContentStudio} from './ContentStudio';
-import {ResultPage} from './ResultPage';
+import {ContentStudio} from './features/content/ContentStudio';
+import {ResultPage} from './features/editing/ResultPage';
 import {useCallback,useEffect,useState,type FormEvent} from 'react';
 import {Home,ImagePlus,Clapperboard,UserRound,Plus,ArrowLeft,ArrowRight,LoaderCircle,LogOut,Shield,Film,Check,RefreshCw,Download,Clock3,MessageCircle,ChevronLeft,Layers3,ArrowUpRight,AlertCircle} from 'lucide-react';
 import {api,fa,getToken,message,rel,setToken} from './api';
 import {useViewport} from './hooks';
-import {ChatPage} from './ChatPage';
-import {PhotoMotionPage} from './PhotoMotionPage';
+import {ChatPage} from './features/editing/ChatPage';
+import {PhotoMotionPage} from './features/editing/PhotoMotionPage';
 import {MediaPlayer} from './components/MediaPlayer';
 import {Modal} from './components/Modal';
 import type {Config,Edit,Job,Template,User} from './types';
 import './style.css';
-import {AdminPage} from './AdminPage';
+import {AdminPage} from './features/admin/AdminPage';
 const navigate=(hash:string)=>{location.hash=hash;};
 const useRoute=()=>{const [route,set]=useState(location.hash||'#/home');useEffect(()=>{const update=()=>set(location.hash||'#/home');window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update);},[]);return route.split('/');};
 function EditWorkspace({id,user,config,onChanged}:{id:string;user:User;config:Config;onChanged:()=>void}){const [template,setTemplate]=useState(''),[error,setError]=useState('');useEffect(()=>{const ctl=new AbortController();api<Edit>(`/api/edits/${id}`,{signal:ctl.signal}).then(e=>setTemplate(e.templateId)).catch(e=>{if(!ctl.signal.aborted)setError(message(e));});return()=>ctl.abort();},[id]);if(error)return <div className="page-loading"><p role="alert">{error}</p><a href="#/home">خانه</a></div>;if(!template)return <div className="page-loading"><LoaderCircle className="spin"/></div>;return template==='photo-motion'?<PhotoMotionPage id={id} owner={user.phone} onChanged={onChanged} navigate={navigate}/>:<ChatPage id={id} user={user} config={config} navigate={navigate} onChanged={onChanged}/>;}

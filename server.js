@@ -1,20 +1,20 @@
-import {contentRoutes} from './src/content-routes.js';
-import {getContentCatalog,registerContentTemplateRoutes} from './src/content-catalog.js';
-import {inspectContentMedia,VIDEO_REJECTED} from './src/content-media.js';
+import {contentRoutes} from './src/content/content-routes.js';
+import {getContentCatalog,registerContentTemplateRoutes} from './src/content/content-catalog.js';
+import {inspectContentMedia,VIDEO_REJECTED} from './src/content/content-media.js';
 import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
 import express from "express";
-import { jobDir, extractAudio } from "./src/media.js";
-import { getDb, save, flushSync, newId, saveFrames, deleteFrames, uploadDir } from "./src/store.js";
-import { sendCode, verifyCode, requireUser, logout, smsEnabled } from "./src/auth.js";
-import { demoMode, MODEL, transcribe } from "./src/ai.js";
-import { enqueue } from "./src/jobs.js";
-import { uploadRoutes, takeUpload, MAX_UPLOAD } from "./src/uploads.js";
-import { ensurePlans, isAdmin, planView, quotaError, cleanPlan, usageOf, planOf } from "./src/plans.js";
-import { editRoutes } from "./src/edit-routes.js";
-import { pruneTemplateMedia } from "./src/media-retention.js";
-import {publicJobError} from './src/user-errors.js';
+import { jobDir, extractAudio } from "./src/media/media.js";
+import { getDb, save, checkpoint, newId, saveFrames, deleteFrames, uploadDir } from "./src/platform/state.ts";
+import { sendCode, verifyCode, requireUser, logout, smsEnabled } from "./src/accounts/auth.js";
+import { demoMode, MODEL, transcribe } from "./src/providers/ai.js";
+import { enqueue } from "./src/jobs/jobs.js";
+import { uploadRoutes, takeUpload, MAX_UPLOAD } from "./src/media/uploads.js";
+import { ensurePlans, isAdmin, planView, quotaError, cleanPlan, usageOf, planOf } from "./src/accounts/plans.js";
+import { editRoutes } from "./src/editing/edit-routes.js";
+import { pruneTemplateMedia } from "./src/media/media-retention.js";
+import {publicJobError} from './src/platform/public-errors.ts';
 
 // BASE_URL: the path the app is served under, e.g. "/creator" (or a full URL "https://x.com/creator": only its path
 // is used), so it can sit next to other apps behind one reverse proxy. Empty = the root. The page uses relative
@@ -37,7 +37,7 @@ if(CONTENT_ONLY)app.use((req,res,next)=>{
  if(/^\/api\/(edits|jobs|reels|voice)(\/|$)/i.test(req.path))return requireUser(req,res,()=>{if(req.method==='GET'&&['/api/edits','/api/jobs'].includes(req.path))return res.json([]);res.status(410).json({error:VIDEO_REJECTED});});
  next();
 });
-app.use(express.static("public"));
+app.use(express.static("dist/public"));
 app.use("/uploads", express.static(uploadDir, { maxAge: "7d" }));
 // finished reels: only out.mp4 / cover.jpg / thumb.jpg are served (not the raw uploads)
 app.use("/media", (req, res, next) => (/^\/[\w-]+\/(out\.mp4|cover\.jpg|thumb\.jpg)$/.test(req.path)&&!db.jobs.some(j=>j.id===req.path.split('/')[1]&&j.isPreview) ? next() : res.sendStatus(404)),
@@ -72,7 +72,12 @@ app.get("/api/health", (_req, res) => res.json({ ok: true }));
 
 // ---------- auth ----------
 app.get("/api/config", (_req, res) => res.json({ uiProtocol: 2, edition:CONTENT_ONLY?"content-v1":"studio-internal", editProtocol:5,mediaEvidence:1,conversationContext: true, templateRevision: true, demoMode, smsEnabled, model: MODEL, maxUploadBytes: CONTENT_ONLY?25*1048576:MAX_UPLOAD }));
-app.post("/api/auth/send", wrap(async (req, res) => res.json(await sendCode(req.body.phone))));
+app.post("/api/auth/send", wrap(async (req, res) => {
+  if (process.env.NODE_ENV === "production" && !smsEnabled) {
+    return res.status(503).json({ error: "ارسال پیامک موقتاً در دسترس نیست." });
+  }
+  return res.json(await sendCode(req.body.phone));
+}));
 app.post("/api/auth/verify", wrap(async (req, res) => {
   const { token, user } = verifyCode(req.body.phone, req.body.code);
   res.json({ token, user: publicUser(user) });
@@ -176,7 +181,15 @@ app.post("/api/jobs", requireUser, wrap(async (req,res) => {
 
 // ---------- resumable uploads (src/uploads.js) ----------
 uploadRoutes(app, { db, save, requireUser, wrap, canUpload: (user) => {if(!CONTENT_ONLY)quota(user,"reel");}, validateUpload:CONTENT_ONLY?inspectContentMedia:null, maxBytes:CONTENT_ONLY?25*1048576:MAX_UPLOAD });
-if(CONTENT_ONLY){await registerContentTemplateRoutes(app,{db,save,requireUser,wrap,requireAdmin:(req,res,next)=>isAdmin(req.user)?next():res.status(403).json({error:'دسترسی ندارید.'})});contentRoutes(app,{db,save,requireUser,wrap});}
+if (CONTENT_ONLY) {
+  await registerContentTemplateRoutes(app, {
+    db, save, requireUser, wrap,
+    requireAdmin: (req, res, next) => isAdmin(req.user)
+      ? next()
+      : res.status(403).json({ error: 'دسترسی ندارید.' }),
+  });
+  contentRoutes(app, { db, save, checkpoint, requireUser, wrap });
+}
 editRoutes(app, { db, save, requireUser, wrap, quota, enqueue });
 const cleanTemplateMedia=()=>{try{if(pruneTemplateMedia(db))save();}catch(e){console.error("template cleanup",e.message);}};
 cleanTemplateMedia();setInterval(cleanTemplateMedia,3600000).unref();
@@ -295,13 +308,19 @@ server.use(BASE || "/", app);
 // shutdown (supervisord sends SIGTERM on every deploy): write a pending db save first, then exit.
 // Unfinished jobs are picked up again on the next start (jobs.js).
 for (const sig of ["SIGTERM", "SIGINT"])
-  process.once(sig, () => {
-    try { flushSync(); } catch (e) { console.error("db flush failed:", e); }
-    process.exit(0);
+  process.once(sig, async () => {
+    try {
+      await checkpoint();
+      process.exit(0);
+    } catch (error) {
+      console.error("db flush failed:", error);
+      process.exit(1);
+    }
   });
 server.listen(port, process.env.HOST || "0.0.0.0", () => {
   const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => i.address);
-  console.log(`Content Creator Expert  ${demoMode ? "(DEMO: no GAPGPT_API_KEY)" : `(model: ${MODEL})`}  ${smsEnabled ? "" : "(SMS off: codes are shown on screen)"}`);
+  const smsStatus = process.env.NODE_ENV === "production" ? "(SMS login unavailable)" : "(SMS off: codes are shown on screen)";
+  console.log(`Content Creator Expert  ${demoMode ? "(DEMO: no GAPGPT_API_KEY)" : `(model: ${MODEL})`}  ${smsEnabled ? "" : smsStatus}`);
   console.log(`  this computer:  http://localhost:${port}${BASE}/`);
   for (const ip of ips) console.log(`  on your phone:  http://${ip}:${port}${BASE}/`);
   if (!process.env.ADMIN_PHONE) console.log("  (no ADMIN_PHONE: nobody can open the admin page)");

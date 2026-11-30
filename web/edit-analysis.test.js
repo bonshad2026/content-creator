@@ -1,7 +1,7 @@
 import {beforeEach,expect,it,vi} from 'vitest';
 const fake=vi.hoisted(()=>({inspect:vi.fn()}));
-vi.mock('../src/ai.js',()=>({demoMode:false,inspectTemplate:fake.inspect,transcribe:vi.fn()}));
-import {analyzeEdit} from '../src/edit-analysis.js';
+vi.mock('../src/providers/ai.js',()=>({demoMode:false,inspectTemplate:fake.inspect,transcribe:vi.fn()}));
+import {analyzeEdit} from '../src/editing/edit-analysis.js';
 const decision={understanding:'بخش مشخص نیست',disposition:'clarify',reply:'کدام بخش؟',memory:{goal:'اصلاح',constraints:[]},question:{text:'کدام بخش؟',choices:[{id:'products/product-1',label:'بخش دوم'}]},mediaBindings:[],operations:[]};
 const edit=()=>({messages:[{role:'user',text:'اون یکی رو عوض کن'}],assets:[{id:'v',name:'v.mp4',type:'video',duration:3,inspected:true,inspectionMode:'real',mediaEvidence:{version:1,black:[],shots:[],silences:[]},segments:[],frames:[]}]});
 beforeEach(()=>{fake.inspect.mockReset();fake.inspect.mockResolvedValue({data:{opening:[],closing:[],products:[],dialogue:decision},usage:{tokens:40,cost:.01}});});

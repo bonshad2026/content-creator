@@ -8,7 +8,7 @@ Implementation status (2026-11-29): completed the scoped reference-image workflo
 - src/content-template-store.js persists immutable, versioned template records in db.contentTemplates. Admin multi-image upload, names/tags, metadata editing and deactivation are available at #/admin. Templates appear without restart. Existing JSON templates seed the store once.
 - src/content-routes.js sends the normalized product photo FIRST and frozen full reference SECOND through the existing image[] transport. Thumbnails are gallery-only. Existing users, drafts and outputs were preserved.
 - src/content-prompts.js owns the role-bound image prompt and revised Persian caption instructions. Caption generation uses source product facts and the original photo, rejects known OCR-reporting/invented-order-route regressions, and retries separately from the saved image. This is technical coverage, not a paid visual/prose acceptance test.
-- Passed: typecheck, production UI build, 17 focused UI/transport/error tests, scripts/test-content-reference.mjs (12 checks), scripts/test-content-templates.mjs (asset integrity, ownership, admin permissions, persistence and batch outcomes). No paid calls. scripts/test-content-v1.mjs now delegates to the superseding reference workflow contracts.
+- Passed: typecheck, production UI build, 17 focused UI/transport/error tests, tests/test-content-reference.mjs (12 checks), tests/test-content-templates.mjs (asset integrity, ownership, admin permissions, persistence and batch outcomes). No paid calls. tests/test-content-v1.mjs now delegates to the superseding reference workflow contracts.
 - Local service started at http://192.168.1.100:3015/creator/ (PID 33804 at verification). DATA_DIR=data/test-out/template-ui-review, APP_EDITION=content-v1. Existing configured owner verified as admin via /api/me; health, catalog, admin catalog and current bundle returned 200. Actual image/caption quality and mobile usability still require the user's next real attempt.
 - Database backup: db.before-reference-*.json inside the same data directory. No tunnel was started. No keys or session tokens printed.
 
@@ -131,7 +131,7 @@ Useful existing commands (adapt fixtures/assertions intentionally to the new two
 ```text
 npm run typecheck
 npm run build:ui
-node scripts/test-content-v1.mjs
+node tests/test-content-v1.mjs
 npx vitest run web/ContentStudio.test.tsx web/image-assets.test.js web/user-errors.test.js
 ```
 

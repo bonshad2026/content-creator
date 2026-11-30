@@ -1,4 +1,5 @@
 node_modules/
+dist/
 .env
 
 # user data, uploads, test footage and test output (personal; never in git)

@@ -5,9 +5,9 @@
 // Output: data/test-out/compare/<set>--<config>.{mp4,-sheet.jpg,-plan.json} + compare/results.json + a table.
 import fs from "node:fs";
 import path from "node:path";
-import { runReel } from "../src/reel.js";
-import { styleText, demoMode } from "../src/ai.js";
-import { ffmpeg } from "../src/media.js";
+import { runReel } from "../src/rendering/reels/reel.js";
+import { styleText, demoMode } from "../src/providers/ai.js";
+import { ffmpeg } from "../src/media/media.js";
 import { SETS, FX, score, row } from "./rubric.mjs"; // the rubric (and the input sets) live in rubric.mjs
 
 if (demoMode) { console.error("No GAPGPT_API_KEY: run with --env-file=.env"); process.exit(1); }

@@ -37,7 +37,7 @@ upload → probe / scene detection / frames (or contact sheet if >60 s)
 | `src/vision.js` | 74 | Local face tracking (face-api on TF.js WASM). |
 | `src/jobs.js`, `server.js` | | Queue, API, brand kit, feedback, revise. |
 | `public/app.js` | 658 | Single-page app. |
-| `scripts/test-reel.mjs` | 428 | Offline tests: hand-written plans, 0 tokens. |
+| `tests/test-reel.mjs` | 428 | Offline tests: hand-written plans, 0 tokens. |
 
 Commands: `npm start` (app), `npm run demo` (port 3010, demo AI, separate data), `npm run test:reel` (24 offline render
 cases), `npm run test:audio`, `test:ai`, `test:length`, `test:plan`, `test:style`, `test:moments` (unit tests, seconds), `npm run token-budget` (planner request size, 0 tokens).

@@ -47,8 +47,11 @@ jobs:
       - name: Test
         run: npm run test:ui
 
+      - name: Test content workflow and recovery (offline)
+        run: npm run test:content
+
       - name: Test release dispatch contract (offline)
-        run: node scripts/test-release-workflow.mjs
+        run: node tests/test-release-workflow.mjs
 
       - name: Build UI
         run: npm run build:ui
@@ -69,8 +72,7 @@ jobs:
           F="$APP-$V.tar.gz"
           mkdir -p out
 
-          # Every tracked file (code, assets, fonts), plus prod deps and the built UI.
-          git ls-files -z | tar --null -T - -czf "out/$F" node_modules public
+          tar -czf "out/$F" server.js package.json scripts/prepare-start.mjs src assets templates public/templates dist/public node_modules
 
           cd out
           sha256sum "$F" > "$F.sha256"

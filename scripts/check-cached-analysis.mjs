@@ -4,7 +4,7 @@ const sourceRoot=path.resolve('data/test-out/template-ui-review');const stored=J
 const original=stored.contents.find(e=>e.id==='0wa264LS3V');if(!original||original.operation!=='analyze')throw Error('Cached failed analysis not found');
 process.env.DATA_DIR=path.resolve('data/test-out/cached-analysis-recovery',crypto.randomUUID());
 const dst=path.join(process.env.DATA_DIR,'contents',original.id);fs.mkdirSync(path.dirname(dst),{recursive:true});fs.cpSync(path.join(sourceRoot,'contents',original.id),dst,{recursive:true});
-const {contentRoutes}=await import('../src/content-routes.js');const db={users:{[original.userId]:structuredClone(stored.users[original.userId])},contents:[structuredClone(original)],jobs:[]};let providerCalls=0;
+const {contentRoutes}=await import('../src/content/content-routes.js');const db={users:{[original.userId]:structuredClone(stored.users[original.userId])},contents:[structuredClone(original)],jobs:[]};let providerCalls=0;
 const blocked=async()=>{providerCalls++;throw Error('No provider call allowed during cache recovery');};
 const app=express();app.use(express.json());const auth=(req,res,next)=>{req.user=db.users[original.userId];req.token='offline';next();};const wrap=fn=>async(req,res,next)=>{try{await fn(req,res,next);}catch(e){res.status(e.status||500).json({error:e.message});}};
 const routes=contentRoutes(app,{db,save:()=>{},requireUser:auth,wrap,providers:{json:blocked,image:blocked,transcribe:blocked}});

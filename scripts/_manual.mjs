@@ -1,7 +1,7 @@
 // One-off: render reels from hand-written edit plans (no AI calls).
 import fs from "node:fs";
 import path from "node:path";
-import { runReel } from "../src/reel.js";
+import { runReel } from "../src/rendering/reels/reel.js";
 
 const TALK = "data/jobs/0fHh5AQhw7/in1.mp4", GAME = "data/jobs/7RsGsOQuf-/in2.mp4", PHOTO = "data/jobs/7RsGsOQuf-/in1.jpg";
 // the talking clip's speech (timings from the earlier Whisper run)

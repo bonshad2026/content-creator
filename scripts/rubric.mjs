@@ -15,7 +15,7 @@
 //  accents  quiz: a timer bar, a reveal and a sticker; promo: at least 2 marks / stickers
 import fs from "node:fs";
 import path from "node:path";
-import { probe, loudnessOf, bandStats } from "../src/media.js";
+import { probe, loudnessOf, bandStats } from "../src/media/media.js";
 
 export const FX = path.resolve("data/test-fixtures");
 const talkLong = JSON.parse(fs.readFileSync("scripts/fixtures/talk-long-lines.json", "utf8")).map((s) => ({ n: 1, ...s }));

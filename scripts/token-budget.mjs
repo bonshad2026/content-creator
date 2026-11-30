@@ -8,8 +8,8 @@
 // (the real numbers) after a run the user approves.
 import fs from "node:fs";
 import path from "node:path";
-import { runReel } from "../src/reel.js";
-import { styleText } from "../src/ai.js";
+import { runReel } from "../src/rendering/reels/reel.js";
+import { styleText } from "../src/providers/ai.js";
 
 const FX = path.resolve("data/test-fixtures"), OUT = path.resolve("data/test-out");
 const DRY = path.join(OUT, "dryrun-request.json");
