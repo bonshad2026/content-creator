@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {expect,it} from 'vitest';
 import {publicJobError,AD_QUALITY_MESSAGE,AD_QUALITY_REJECTED} from '../src/platform/public-errors.ts';
 import {photoEditView} from '../src/rendering/photo/photo-edit.js';
