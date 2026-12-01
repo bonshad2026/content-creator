@@ -1,3 +1,4 @@
+import {initializeCaptionTemplates,currentCaptionTemplates,publicCaptionTemplate} from './caption-template-store.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -17,16 +18,17 @@ const catalogConfig=z.object({platforms:z.array(z.object({id:token,name:z.string
 const freshLegacy=t=>{const {contextSelectors,recognitionInstructions,renderFacts,...image}=t;return {...image,prompt:REFERENCE_PROMPT,fields:structuredClone(STANDARD_FIELDS)};};
 export function getContentCatalog(){
   const templates=currentTemplates()||imageTemplates.map(freshLegacy);
-  return {...catalogConfig,imageTemplates:templates.filter(t=>t.active??t.enabled).map(publicTemplate),captionTemplates:captionTemplates.map(({prompt,...t})=>structuredClone(t))};
+  return {...catalogConfig,imageTemplates:templates.filter(t=>t.active??t.enabled).map(publicTemplate),captionTemplates:(currentTemplates()?currentCaptionTemplates():captionTemplates).filter(t=>t.active!==false).map(publicCaptionTemplate)};
 }
 export const contentCatalog={...catalogConfig,get imageTemplates(){return getContentCatalog().imageTemplates;},get captionTemplates(){return getContentCatalog().captionTemplates;}};
-export async function initContentTemplates({db,save}){await initializeTemplateStore({db,save,seeds:imageTemplates});return getContentCatalog();}
+export async function initContentTemplates({db,save}){await initializeTemplateStore({db,save,seeds:imageTemplates});initializeCaptionTemplates(captionTemplates);return getContentCatalog();}
 export function templateReferencePath(snapshot){return referencePath(snapshot);}
 export function contentSelection(input){
   if(!input||typeof input!=='object')throw Object.assign(Error('یک قالب انتخاب کن.'),{status:400});
   const templates=currentTemplates()||imageTemplates.map(freshLegacy);
   const image=templates.find(t=>t.id===input.imageTemplate&&(t.active??t.enabled));
-  const caption=input.captionTemplate===undefined?captionTemplates[0]:captionTemplates.find(t=>t.id===input.captionTemplate);
+  const captions=(currentTemplates()?currentCaptionTemplates():captionTemplates).filter(t=>t.active!==false);
+  const caption=input.captionTemplate===undefined?captions[0]:captions.find(t=>t.id===input.captionTemplate);
   const format=image&&(input.format===undefined?image.formats[0]:image.formats.find(f=>f.id===input.format));
   if(!image||!caption||!format)throw Object.assign(Error('انتخاب‌های تولید محتوا معتبر نیست.'),{status:400});
   return {image:structuredClone(image),caption:structuredClone(caption),subcategory:input.subcategory||null,format:structuredClone(format)};

@@ -26,7 +26,8 @@ it('selects a template directly without platform or goal steps',async()=>{
  const create=vi.fn().mockResolvedValue(undefined);render(<Wizard catalog={catalog} onCreate={create}/>);
  expect(screen.queryByRole('button',{name:'اینستاگرام'})).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:/اسپلش آبی/}));
- await waitFor(()=>expect(create).toHaveBeenCalledWith({imageTemplate:'blue-splash'}));
+ expect(create).not.toHaveBeenCalled();expect((screen.getByRole('button',{name:'ادامه و افزودن عکس'}) as HTMLButtonElement).disabled).toBe(true);fireEvent.click(screen.getByRole('radio',{name:/معرفی کوتاه/}));fireEvent.click(screen.getByRole('button',{name:'ادامه و افزودن عکس'}));
+ await waitFor(()=>expect(create).toHaveBeenCalledWith({imageTemplate:'blue-splash',captionTemplate:'short-intro'}));
 });
 it('searches names and tags with Persian/Arabic spelling normalization',()=>{
  expect(searchTemplates(catalog,'طلايی').map(t=>t.id)).toEqual(['wrist']);expect(searchTemplates(catalog,'دست‌بند').map(t=>t.id)).toEqual(['wrist']);expect(searchTemplates(catalog,'BRACELET').map(t=>t.id)).toEqual(['wrist']);
@@ -38,3 +39,9 @@ it('shows an explicit next action after an uploaded photo',async()=>{
  expect(await screen.findByRole('img',{name:'قالب انتخاب‌شده: اسپلش آبی'})).toBeTruthy();expect(screen.getByRole('button',{name:'تغییر عکس محصول'})).toBeTruthy();expect(screen.queryByRole('button',{name:'پیوست'})).toBeNull();expect(screen.getByRole('button',{name:'توضیح صوتی'})).toBeTruthy();
  expect(await screen.findByText('عکس رسید؛ توضیح اختیاری است. «تولید محتوا» را بزن.')).toBeTruthy();expect((screen.getByRole('button',{name:'تولید محتوا'}) as HTMLButtonElement).disabled).toBe(false);
 });
+
+it('chooses caption structure independently for any image template',async()=>{const create=vi.fn().mockResolvedValue(undefined);render(<Wizard catalog={{...catalog,captionTemplates:[...catalog.captionTemplates,{id:'soft-sale',name:'فروش ساده'}]}} onCreate={create}/>);fireEvent.click(screen.getByRole('radio',{name:/فروش ساده/}));fireEvent.click(screen.getByRole('button',{name:/روی مچ/}));fireEvent.click(screen.getByRole('button',{name:'ادامه و افزودن عکس'}));await waitFor(()=>expect(create).toHaveBeenCalledWith({imageTemplate:'wrist',captionTemplate:'soft-sale'}));});
+
+it('requires explicit image and caption selection and scrolls to captions',()=>{const scroll=vi.fn();const old=HTMLElement.prototype.scrollIntoView;HTMLElement.prototype.scrollIntoView=scroll;try{render(<Wizard catalog={catalog} onCreate={vi.fn()}/>);const next=screen.getByRole('button',{name:'ادامه و افزودن عکس'}) as HTMLButtonElement;expect(next.disabled).toBe(true);expect((screen.getByRole('radio',{name:/معرفی کوتاه/}) as HTMLInputElement).checked).toBe(false);fireEvent.click(screen.getByRole('radio',{name:/معرفی کوتاه/}));expect(next.disabled).toBe(true);fireEvent.click(screen.getByRole('button',{name:/اسپلش آبی/}));expect(scroll).toHaveBeenCalledWith({behavior:'smooth',block:'start'});expect(next.disabled).toBe(false);}finally{HTMLElement.prototype.scrollIntoView=old;}});
+
+it('shows an accepted revision while its image is still processing',async()=>{location.hash='#/content/pending-test';const content={id:'pending-test',templateId:'blue-splash',name:'اسپلش آبی',status:'rendering',stage:'receiving_image',locked:true,completed:false,brief:'',fields:{},fieldDefinitions:[],hasPhoto:false,photo:null,question:null,versions:[],result:null,pendingRevision:{id:'next-version',text:'نور را گرم‌تر کن'}};mock.api.mockImplementation(async(path:string)=>path==='/api/content/catalog'?catalog:path==='/api/content/logos'?[]:path==='/api/content'?[]:content);render(<ContentStudio user={{name:'تست',phone:'09120000000'}} onLogout={vi.fn()}/>);expect(await screen.findByText('نور را گرم‌تر کن')).toBeTruthy();expect(screen.getByText('در حال دریافت تصویر')).toBeTruthy();});

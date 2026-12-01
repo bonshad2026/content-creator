@@ -137,5 +137,30 @@ try{
   await req(route+'/finish',{});
  }
  check('caption regressions reject OCR prose and invented order routes',()=>{assert.throws(()=>validatePersianCaption('با عبارت ULTRA PROTECTION روی بسته‌بندی'));assert.throws(()=>validatePersianCaption('برای سفارش پیام بدهید.'));assert.equal(validatePersianCaption('کرم دست تست.'),'کرم دست تست.');});
+
+ const listing=await fetch(base+'/api/content',{headers:{'x-creator-token':'admin'}});const cookie=listing.headers.get('set-cookie').split(';')[0];assert.match(cookie,/creator_content=/);
+ const contents=await listing.json();const rendered=contents.find(e=>e.result);assert(rendered);
+ const imageUrl=rendered.result.image;
+ const firstImage=await fetch(base+imageUrl,{headers:{cookie}});assert.equal(firstImage.status,200);assert.equal(firstImage.headers.get('content-type'),'image/png');
+ for(const format of ['webp','jpeg']){const download=await fetch(base+imageUrl+'&download=1&format='+format,{headers:{cookie}});assert.equal(download.status,200);const bytes=Buffer.from(await download.arrayBuffer());assert(format==='webp'?bytes.toString('ascii',8,12)==='WEBP':bytes[0]===255&&bytes[1]===216);}
+ check('first-load cookie authenticates images and real WebP/JPEG downloads',()=>{});
+ const logoUpload=await send(photo);const logo=await req('/api/content/logos',{upload:logoUpload.id,name:'لوگوی تست'});assert.equal(logo.status,201);const logos=await req('/api/content/logos');assert(logos.data.some(l=>l.id===logo.data.id));assert.equal((await fetch(base+logo.data.image,{headers:{cookie}})).status,200);assert.equal((await fetch(base+logo.data.image,{headers:{'x-creator-token':'u'}})).status,404);
+ check('logos persist with owner-only media access',()=>{});
+
+ const logoContent=(await req('/api/content',{imageTemplate:rendered.templateId})).data;const logoRoute='/api/content/'+logoContent.id;const sourceUpload=await send(photo);await req(logoRoute+'/photo',{upload:sourceUpload.id});await req(logoRoute+'/submit',{text:'',options:{logoId:logo.data.id,transparent:false}});await routes.idle();const logoResult=(await req(logoRoute)).data;assert.equal(logoResult.status,'done');assert(db.contents.find(e=>e.id===logoContent.id).output.logoApplied);await req(logoRoute+'/finish',{});
+ check('selected saved logo is composited into the generated image',()=>{});
+ const transparentContent=(await req('/api/content',{imageTemplate:rendered.templateId})).data;const transparentRoute='/api/content/'+transparentContent.id;const transparentUpload=await send(photo);await req(transparentRoute+'/photo',{upload:transparentUpload.id});await req(transparentRoute+'/submit',{text:'',options:{transparent:true}});await routes.idle();const rejected=(await req(transparentRoute)).data;assert.equal(lastImageSpec.transparent,true);assert.equal(rejected.status,'error');assert.equal(rejected.result,null);
+ check('opaque provider output is never published as transparent',()=>{});
+
+ assert.equal((await req('/api/admin/content/caption-templates',undefined,'u')).status,403);
+ const capBody={name:'قالب آموزشی',description:'توضیح کاربردی و مرحله‌بندی روشن',example:'ابتدا محصول را معرفی کنید. سپس ویژگی‌های واقعی آن را بخوانید.',prompt:'Write a Persian educational caption with an introduction and two factual points; never invent product claims.',active:true};
+ assert.equal((await req('/api/admin/content/caption-templates',capBody,'u')).status,403);
+ const createdCap=await req('/api/admin/content/caption-templates',capBody);assert.equal(createdCap.status,201);const capId=createdCap.data.template.id;
+ const picked=contentSelection({imageTemplate:rendered.templateId,captionTemplate:capId});assert.equal(picked.caption.prompt,capBody.prompt);
+ const publicCaps=(await req('/api/content/catalog')).data.captionTemplates;const publicCap=publicCaps.find(t=>t.id===capId);assert.equal(publicCap.example,capBody.example);assert.equal(publicCap.prompt,undefined);
+ const editedCap=await req('/api/admin/content/caption-templates/'+capId,{...capBody,name:'قالب آموزشی جدید',active:false},'admin','PUT');assert.equal(editedCap.data.template.version,2);assert.equal(picked.caption.name,capBody.name);
+ assert(!(await req('/api/content/catalog')).data.captionTemplates.some(t=>t.id===capId));assert.throws(()=>contentSelection({imageTemplate:rendered.templateId,captionTemplate:capId}));
+ assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'db.json'),'utf8')).captionTemplates.records[capId].versions.length,2);
+ check('caption admin authorization, public examples, version snapshots and deactivation persist',()=>{});
  console.log(`${checks} reference workflow checks passed; zero paid calls`);
 }finally{server.close();}

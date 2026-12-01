@@ -22,11 +22,11 @@ const captionSchema=z.object({caption:z.string().min(1).max(2200)});
 const parse=(schema,data)=>{const r=schema.safeParse(data);if(!r.success)throw fail(400,'درخواست معتبر نیست؛ از گزینه‌ها استفاده کن.');return r.data;};
 const short=text=>String(text||'').trim().split(/\s+/).length<=12?String(text||'').trim():'محصول مشخص نیست؛ کدام گزینه درست است؟';
 export function contentRoutes(app,{db,save,checkpoint=save,requireUser,wrap,providers={}}){
- db.contents??=[];
+ db.contents??=[];db.contentLogos??=[];
  const resultView=(content,version)=>({id:version.id,image:`/api/content/${content.id}/image?v=${version.id}`,caption:version.caption,revision:version.revision||''});
  const dir=e=>{const d=path.join(DATA_DIR,'contents',e.id);fs.mkdirSync(d,{recursive:true});return d;};
  const file=(e,name)=>path.join(dir(e),path.basename(name));
- const view=e=>({id:e.id,templateId:e.template.id,templateSample:e.template.sample,name:e.template.name,platform:e.platform,category:e.category,subcategory:e.subcategory,goal:e.goal,format:e.format.id,status:e.status,stage:e.stage,error:e.error?publicContentError({error:e.error,errorCode:e.errorCode}):null,needsNewImage:e.failureKind==='identity',imageDirty:!!e.imageDirty,createdAt:e.createdAt,completed:!!e.completed,locked:!!e.locked,brief:e.brief||'',fields:e.fields,fieldDefinitions:e.template.fields,question:e.question?{id:e.question.id,text:e.question.text,choices:[...e.question.choices,{id:'none',label:'هیچ‌کدام'}]}:null,hasPhoto:!!e.source,photo:e.source?`/api/content/${e.id}/photo?v=${e.source.id}`:null,versions:(e.versions||[]).filter(version=>version.status==='done').map(version=>resultView(e,version)),result:e.output?resultView(e,e.output):null});
+ const view=e=>({id:e.id,pendingRevision:e.pending?.revision&&!e.versions?.some(v=>v.id===e.pending.id&&v.status==='done')?{id:e.pending.id,text:e.pending.revision}:null,captionTemplate:e.captionTemplate?{id:e.captionTemplate.id,name:e.captionTemplate.name}:null,templateId:e.template.id,templateSample:e.template.sample,name:e.template.name,platform:e.platform,category:e.category,subcategory:e.subcategory,goal:e.goal,format:e.format.id,status:e.status,stage:e.stage,error:e.error?publicContentError({error:e.error,errorCode:e.errorCode}):null,needsNewImage:e.failureKind==='identity',imageDirty:!!e.imageDirty,createdAt:e.createdAt,completed:!!e.completed,locked:!!e.locked,brief:e.brief||'',fields:e.fields,fieldDefinitions:e.template.fields,question:e.question?{id:e.question.id,text:e.question.text,choices:[...e.question.choices,{id:'none',label:'هیچ‌کدام'}]}:null,hasPhoto:!!e.source,photo:e.source?`/api/content/${e.id}/photo?v=${e.source.id}`:null,versions:(e.versions||[]).filter(version=>version.status==='done').map(version=>resultView(e,version)),result:e.output?resultView(e,e.output):null});
  const own=req=>{const e=db.contents.find(e=>e.id===req.params.id&&e.userId===req.user.id&&!e.archived);if(!e)throw fail(404,'محتوا پیدا نشد.');return e;};
  const mutable=e=>{if(busy(e)||e.completed)throw fail(409,'این محتوا در حال پردازش یا تکمیل شده است.');};
  const cookie=(req,res)=>res.cookie('creator_content',req.token,{httpOnly:true,sameSite:'strict',secure:req.secure||req.get('x-forwarded-proto')==='https',path:(req.baseUrl||'')+'/api/content',maxAge:86400000});
@@ -71,10 +71,17 @@ export function contentRoutes(app,{db,save,checkpoint=save,requireUser,wrap,prov
      if(!fs.readFileSync(frozenReference).equals(fs.readFileSync(reference)))throw fail(500,'مرجع قالب قابل بازیابی نیست.');
    }
    const edit=providers.image||editImageAsset;
-   await edit({inputs:[file(e,e.source.file),v.referenceFile?reference:frozenReference],prompt:buildReferenceEditPrompt({brief:v.revision?`Original brief: ${e.brief}\nLatest revision (takes precedence): ${v.revision}`:e.brief,revision:!!v.referenceFile,fields:e.fields,products:e.observed?.products||[],excludedProducts:e.excludedProducts||[]}),output:image,transparent:false,size:e.format.size,model:process.env.GAPGPT_IMAGE_MODEL?.trim()||e.template.provider.model,onGeneration:u=>{usage(e)({kind:'image',usage:u});setStage(e,'receiving_image');}});
+   await edit({inputs:[file(e,e.source.file),v.referenceFile?reference:frozenReference],prompt:(e.generationOptions?.transparent?'Render foreground product composition on genuine transparent alpha; remove the background and floor. Never paint a checkerboard. ':'')+buildReferenceEditPrompt({brief:v.revision?`Original brief: ${e.brief}\nLatest revision (takes precedence): ${v.revision}`:e.brief,revision:!!v.referenceFile,fields:e.fields,products:e.observed?.products||[],excludedProducts:e.excludedProducts||[]}),output:image,transparent:!!e.generationOptions?.transparent,size:e.format.size,model:e.generationOptions?.transparent?(process.env.GAPGPT_TRANSPARENT_IMAGE_MODEL?.trim()||'gpt-image-2.5-sunburst'):process.env.GAPGPT_IMAGE_MODEL?.trim()||e.template.provider.model,onGeneration:u=>{usage(e)({kind:'image',usage:u});setStage(e,'receiving_image');}});
   }
   const meta=await inspectImageAsset(image),[w,h]=e.format.size.split('x').map(Number);
   if(meta.width!==w||meta.height!==h)throw Error('Unexpected image size');
+  if(e.generationOptions?.transparent&&!meta.hasMeaningfulTransparency)throw fail(422,'خروجی شفاف واقعی نیست؛ ساخت دوباره را انتخاب کن.');
+  if(e.generationOptions?.logoId&&!v.logoApplied){
+   const logo=db.contentLogos.find(l=>l.id===e.generationOptions.logoId&&l.userId===e.userId);
+   if(!logo)throw fail(400,'لوگو پیدا نشد.');
+   const composed=file(e,'logo-'+newId()+'.png');
+   try{await ffmpeg(['-y','-i',image,'-i',path.join(DATA_DIR,'content-logos',logo.id+'.png'),'-filter_complex','[1:v]scale='+Math.round(w*.18)+':-1[logo];[0:v][logo]overlay=W-w-24:H-h-24:format=auto,format=rgba','-frames:v','1',composed]);fs.renameSync(composed,image);v.logoApplied=true;save();}finally{fs.rmSync(composed,{force:true});}
+  }
   // Image success is its own checkpoint. Text failure never hides or regenerates it.
   v.status='done';e.output={...v};if(!e.versions.some(x=>x.id===v.id))e.versions.push({...v});save();
   e.operation='caption';setStage(e,'writing_caption');finishCaption(e,await caption(e));e.imageDirty=false;
@@ -90,8 +97,11 @@ export function contentRoutes(app,{db,save,checkpoint=save,requireUser,wrap,prov
    save();
    queue(content);
  }
+ app.get('/api/content/logos',requireUser,(req,res)=>{cookie(req,res);res.json(db.contentLogos.filter(l=>l.userId===req.user.id).map(l=>({id:l.id,name:l.name,image:'/api/content/logos/'+l.id+'/image'})));});
+ app.get('/api/content/logos/:logoId/image',mediaAuth,wrap(async(req,res)=>{const l=db.contentLogos.find(l=>l.id===req.params.logoId&&l.userId===req.user.id);if(!l)throw fail(404,'لوگو پیدا نشد.');res.set('Cache-Control','private, no-store').type('png').sendFile(path.join(DATA_DIR,'content-logos',l.id+'.png'));}));
+ app.post('/api/content/logos',requireUser,wrap(async(req,res)=>{const body=parse(z.object({upload:z.string(),name:z.string().trim().min(1).max(100)}).strict(),req.body);const id=newId(),folder=path.join(DATA_DIR,'content-logos');fs.mkdirSync(folder,{recursive:true});const raw=path.join(folder,id+'.raw'),out=path.join(folder,id+'.png');try{takeUpload(db,req.user,body.upload,raw);if((await inspectContentMedia(raw)).kind!=='image')throw fail(415,'عکس لوگو بفرست.');await ffmpeg(['-y','-i',raw,'-frames:v','1','-vf',"scale='min(1600,iw)':-1,format=rgba",out]);db.contentLogos.push({id,userId:req.user.id,name:body.name});save();cookie(req,res);res.status(201).json({id,name:body.name,image:'/api/content/logos/'+id+'/image'});}finally{fs.rmSync(raw,{force:true});}}));
  app.get('/api/content/catalog',requireUser,(_req,res)=>res.json(getContentCatalog()));
- app.get('/api/content',requireUser,(req,res)=>res.json(db.contents.filter(e=>e.userId===req.user.id&&!e.archived).slice().reverse().map(view)));
+ app.get('/api/content',requireUser,(req,res)=>{cookie(req,res);return res.json(db.contents.filter(e=>e.userId===req.user.id&&!e.archived).slice().reverse().map(view));});
  app.post('/api/content',requireUser,wrap(async(req,res)=>{
   const selected=contentSelection(req.body),active=db.contents.find(e=>e.userId===req.user.id&&!e.archived&&!e.completed);if(active)return emit(req,res,active);
   const e={referenceWorkflow:true,id:newId(),userId:req.user.id,template:selected.image,captionTemplate:selected.caption,format:selected.format,platform:req.body.platform,category:selected.image.category,subcategory:selected.subcategory,goal:req.body.goal,fields:{},brief:'',status:'awaiting',stage:null,createdAt:Date.now(),versions:[],answers:[],usage:{tokens:0,cost:0}};db.contents.push(e);save();emit(req,res,e,201);
@@ -99,7 +109,10 @@ export function contentRoutes(app,{db,save,checkpoint=save,requireUser,wrap,prov
  app.get('/api/content/:id',requireUser,wrap(async(req,res)=>emit(req,res,own(req))));
  app.get(['/api/content/:id/photo','/api/content/:id/image'],mediaAuth,wrap(async(req,res)=>{
   const e=own(req),photo=req.path.endsWith('/photo'),v=photo?null:e.versions.find(v=>v.id===req.query.v&&v.status==='done'),name=photo?e.source?.file:v?.imageFile;
-  if(!name||photo&&req.query.v!==e.source?.id)throw fail(404,'تصویر پیدا نشد.');res.set('Cache-Control','private, no-store');if(req.query.download==='1')res.attachment(`${e.template.id}.png`);res.type('image/png').sendFile(file(e,name));
+  if(!name||photo&&req.query.v!==e.source?.id)throw fail(404,'تصویر پیدا نشد.');res.set('Cache-Control','private, no-store');const format=String(req.query.format||'png');if(!['png','webp','jpeg'].includes(format))throw fail(400,'فرمت معتبر نیست.');
+  if(format==='png'){if(req.query.download==='1')res.attachment(e.template.id+'.png');return res.type('image/png').sendFile(file(e,name));}
+  const converted=file(e,'download-'+newId()+'.'+format);
+  try{await ffmpeg(['-y','-i',file(e,name),...(format==='jpeg'?['-vf','format=rgb24','-q:v','2']:['-c:v','libwebp','-lossless','1']),'-frames:v','1',converted]);const bytes=fs.readFileSync(converted);res.attachment(e.template.id+'.'+format).type('image/'+format).send(bytes);}finally{fs.rmSync(converted,{force:true});}
  }));
  app.get('/api/content/:id/caption',mediaAuth,wrap(async(req,res)=>{
    const content=own(req);
@@ -117,7 +130,9 @@ export function contentRoutes(app,{db,save,checkpoint=save,requireUser,wrap,prov
   const changes = prepareSubmission(content, req.body.text, newId());
   if (!changes) return emit(req, res, content);
 
-  const previous = { ...content };
+  const options=parse(z.object({transparent:z.boolean().default(false),logoId:z.string().nullable().optional()}).strict(),req.body.options||{});
+  if(options.logoId&&!db.contentLogos.some(l=>l.id===options.logoId&&l.userId===req.user.id))throw fail(400,'لوگو معتبر نیست.');
+  const previous = { ...content };Object.assign(changes,{generationOptions:options});
   Object.assign(content, changes);
   try {
     await checkpoint();

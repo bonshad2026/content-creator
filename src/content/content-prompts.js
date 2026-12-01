@@ -25,7 +25,7 @@ No platform-specific call to action. Only include an ordering route, link, direc
 Before returning, silently check every factual claim and ordering detail against the data; remove unsupported statements, raw-OCR reporting, synonym repetition and padding.`;
 export function captionRequest(e){
  const {productName,brand,...details}=e.fields||{};
- return {system:PERSIAN_CAPTION_SYSTEM,payload:{intent:e.brief||'',productName:productName||'',brand:brand||'',facts:details,observations:(e.observed?.products||[]).map(p=>({name:p.name,brand:p.brand||'',visibleText:p.visibleText||[]})),correctionsAreAuthoritative:true},images:[]};
+ return {system:PERSIAN_CAPTION_SYSTEM+'\nSelected caption structure (subject to the factual and ordering constraints above):\n'+(e.captionTemplate?.prompt||''),payload:{intent:e.brief||'',productName:productName||'',brand:brand||'',facts:details,observations:(e.observed?.products||[]).map(p=>({name:p.name,brand:p.brand||'',visibleText:p.visibleText||[]})),correctionsAreAuthoritative:true},images:[]};
 }
 // Narrow regression guard, not a claim that mechanical checks prove prose quality.
 export function validatePersianCaption(text,{orderMethod=''}={}){

@@ -1,3 +1,4 @@
+import {currentCaptionTemplates,saveCaptionTemplate} from './caption-template-store.js';
 import {initContentTemplates} from './content-catalog.js';
 import {currentTemplates,publicTemplate,createTemplate,updateTemplate,exclusiveTemplateWork,thumbnailPath,TEMPLATE_LIMITS} from './content-template-store.js';
 const fail=(status,message)=>Object.assign(Error(message),{status});
@@ -8,6 +9,9 @@ export async function registerContentTemplateRoutes(app,{db,save,requireUser,req
     const file=thumbnailPath(req.params.id,req.params.version);
     res.set('Cache-Control','public, max-age=31536000, immutable');res.type('webp').sendFile(file);
   }));
+  app.get('/api/admin/content/caption-templates',requireUser,requireAdmin,(_req,res)=>res.json({templates:currentCaptionTemplates()}));
+  app.post('/api/admin/content/caption-templates',requireUser,requireAdmin,wrap(async(req,res)=>{const template=await exclusiveTemplateWork(()=>saveCaptionTemplate(null,req.body));res.status(201).json({template});}));
+  app.put('/api/admin/content/caption-templates/:id',requireUser,requireAdmin,wrap(async(req,res)=>{const template=await exclusiveTemplateWork(()=>saveCaptionTemplate(req.params.id,req.body));res.json({template});}));
   app.get('/api/admin/content/templates',requireUser,requireAdmin,(_req,res)=>res.json({templates:currentTemplates().map(publicTemplate),limits:TEMPLATE_LIMITS}));
   app.post('/api/admin/content/templates',requireUser,requireAdmin,wrap(async(req,res)=>{
     if(Object.prototype.hasOwnProperty.call(req.body||{},'items')){
